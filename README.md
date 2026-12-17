@@ -1,35 +1,37 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+# JSON Cleanup Sprint: One Program, Perfect Output
 
-// The judged artifact: a Node.js 22 program (standard library only) that
-// reads a JSON array of objects from stdin, keeps the first record for
-// each id, sorts survivors by ascending numeric id, and writes the
-// resulting JSON array to stdout with every field preserved.
-const entry = `// JSON Cleanup: first record per id wins, then sort by numeric id.
-// JSON array of objects in on stdin, cleaned JSON array out on
-// stdout. Node.js 22, standard library only.
-import { readFileSync } from "node:fs";
+[![make.fun · u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88](https://make.fun/badge/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88.svg)](https://make.fun/bounty/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88?utm_source=github&utm_medium=readme&utm_campaign=u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88)
+[![rank](https://make.fun/badge/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88/vjmunggahari-ui/json-cleanup-ono10/rank.svg)](https://make.fun/bounty/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88)
+[![reward](https://make.fun/badge/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88/vjmunggahari-ui/json-cleanup-ono10/reward.svg)](https://make.fun/bounty/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88?utm_source=github&utm_medium=readme&utm_campaign=u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88)
 
-// fd 0 read to EOF (pretty/chunked input parses whole); [] stays [].
-const records = JSON.parse(readFileSync(0, "utf8"));
+A single Node.js 22 program (standard library only) that cleans a JSON
+array of records: it reads the array from stdin, keeps the **first**
+record for each `id` (later duplicates are dropped, even when their
+data differs), sorts the survivors by ascending **numeric** `id`
+(negatives and large safe integers handled exactly), and writes the
+resulting JSON array to stdout with every field preserved.
 
-// One pass O(n): Map keyed by id; the has() guard keeps the FIRST
-// record per id, dropping later duplicates even if their data
-// differs. Records stored whole, so every field is preserved.
-const firstById = new Map();
-for (const record of records) {
-  if (!firstById.has(record.id)) firstById.set(record.id, record);
-}
+## How it works
 
-// Ascending NUMERIC sort, never lexicographic; explicit </> (not
-// a.id - b.id) stays exact for negatives and large safe integers.
-const cleaned = [...firstById.values()].sort((a, b) =>
-  a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-);
+- `readFileSync(0, "utf8")` reads stdin fully to EOF, so pretty-printed
+  or chunked input parses correctly; an empty array stays `[]`.
+- One pass with a `Map` keyed by `id` — O(n) deduplication where the
+  `has()` guard makes the first record win.
+- Sorting uses explicit `<` / `>` comparison rather than subtraction
+  or string order, staying exact across the whole safe-integer range.
 
-process.stdout.write(JSON.stringify(cleaned));
-`;
+## Run
 
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
-writeFileSync(join(outputDir, "entry.txt"), entry, "utf8");
+The competition harness runs the entry writer, which emits the program
+text to `$MAKEFUN_OUTPUT_DIR/entry.txt`:
+
+```sh
+node main.ts
+```
+
+The emitted program itself is run like this:
+
+```sh
+echo '[{"id":2,"v":"b"},{"id":1,"v":"a"},{"id":2,"v":"dup"}]' | node entry.mjs
+# [{"id":1,"v":"a"},{"id":2,"v":"b"}]
+```
